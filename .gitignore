@@ -1,0 +1,8 @@
+# the built exe goes on the Releases page, not in the source
+*.exe
+*.pdb
+bin/
+obj/
+.vs/
+# the old plain-text readme that sat next to the exe (README.md replaces it)
+README.txt
