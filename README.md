@@ -22,6 +22,7 @@ A small tray app for Windows 10/11, using the .NET Framework 4.8 built into Wind
   program / opening a file or URL, or switching bank.
 - Bank 1 defaults to F13-F18: keys no physical keyboard has, ideal for game keybinds and for
   AutoHotkey if you want to script further.
+- **Old look** (top right) switches from the orange and dark grey window to plain Windows colours, and **Newer font** to Segoe UI.
 - Settings are saved in `%APPDATA%\G710Remap\config.ini`.
 
 ## Known limits

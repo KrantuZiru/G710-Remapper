@@ -48,6 +48,8 @@ namespace G710Remap
         public KeyAction[] M = new KeyAction[4];
         /// <summary>Segoe UI instead of the classic Windows font.</summary>
         public bool SegoeFont;
+        /// <summary>Plain Windows colours instead of the Windows ME look.</summary>
+        public bool OldLook;
 
         public static string Folder
         {
@@ -82,6 +84,7 @@ namespace G710Remap
                     c.G[b, i] = G[b, i].Clone();
             for (int i = 0; i < 4; i++) c.M[i] = M[i].Clone();
             c.SegoeFont = SegoeFont;
+            c.OldLook = OldLook;
             return c;
         }
 
@@ -102,6 +105,11 @@ namespace G710Remap
                     if (key.Equals("Font", StringComparison.OrdinalIgnoreCase))
                     {
                         c.SegoeFont = rest.Trim().Equals("Segoe", StringComparison.OrdinalIgnoreCase);
+                        continue;
+                    }
+                    if (key.Equals("Look", StringComparison.OrdinalIgnoreCase))
+                    {
+                        c.OldLook = rest.Trim().Equals("Old", StringComparison.OrdinalIgnoreCase);
                         continue;
                     }
                     int tab = rest.IndexOf('\t');
@@ -145,6 +153,7 @@ namespace G710Remap
                     Append(sb, "Bank" + (b + 1) + "." + GKeys[i], G[b, i]);
             for (int i = 0; i < 4; i++) Append(sb, MKeys[i], M[i]);
             sb.AppendLine("Font=" + (SegoeFont ? "Segoe" : "Classic"));
+            sb.AppendLine("Look=" + (OldLook ? "Old" : "WindowsME"));
 
             Directory.CreateDirectory(Folder);
             string tmp = FilePath + ".tmp";

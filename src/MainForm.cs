@@ -29,10 +29,13 @@ namespace G710Remap
         private Config work;
         private readonly List<KeyRow> rows = new List<KeyRow>();
         private readonly ToolTip tips = new ToolTip { AutoPopDelay = 15000 };
-        private Label lblStatus, lblLast, lblBank, lblDirty;
-        private Button btnSave, btnRevert;
-        private CheckBox chkStartup, chkFont;
-        private TabControl tabs;
+        private Label lblStatus, lblLast, lblBank, lblDirty, help;
+        private ThemedButton btnSave, btnRevert;
+        private ThemedCheckBox chkStartup, chkFont, chkOld;
+        private ThemedTabControl tabs;
+        private TitleStrip strip;
+        private readonly List<Label> notes = new List<Label>();
+        private bool connectedNow, lastIsError, anyKeyYet;
         private bool loading;
         private bool dirty;
         private bool shownTrayHint;
@@ -41,6 +44,7 @@ namespace G710Remap
         {
             this.app = app;
             work = app.Config.Clone();
+            Theme.Old = work.OldLook;
 
             SuspendLayout();
             Font = UiFont.Make(work.SegoeFont, work.SegoeFont ? 9F : 8.25F, FontStyle.Regular);
@@ -55,7 +59,7 @@ namespace G710Remap
             BuildUi();
             ResumeLayout(true);
 
-            LoadRows();
+            ApplyLook();
             chkStartup.Checked = Startup.IsEnabled();
             SetBank(app.Engine.Bank);
         }
@@ -64,6 +68,8 @@ namespace G710Remap
 
         private void BuildUi()
         {
+            strip = new TitleStrip { Dock = DockStyle.Top, Height = 34, Text = "G710+ Remapper", Note = "Bank 1" };
+
             // --- Header: status + last key + buttons
             var header = new TableLayoutPanel
             {
@@ -77,18 +83,18 @@ namespace G710Remap
 
             lblStatus = new Label { AutoSize = true, Font = new Font(Font, FontStyle.Bold), Text = "Starting…", Margin = new Padding(0, 4, 0, 2) };
             lblBank = new Label { AutoSize = true, Text = "Active bank: 1", Margin = new Padding(0, 2, 0, 2) };
-            lblLast = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, Text = "Press a G or M key to test it here.", Margin = new Padding(0, 2, 0, 2) };
+            lblLast = new Label { AutoSize = true, Text = "Press a G or M key to test it here.", Margin = new Padding(0, 2, 0, 2) };
 
             var left = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Dock = DockStyle.Fill, Margin = Padding.Empty };
             left.Controls.Add(lblStatus);
             left.Controls.Add(lblBank);
             left.Controls.Add(lblLast);
 
-            var btnReinit = new Button { Text = "Re-initialize keyboard", AutoSize = true, Margin = new Padding(6, 2, 0, 2) };
+            var btnReinit = new ThemedButton { Text = "Re-initialize keyboard", AutoSize = true, Margin = new Padding(6, 2, 0, 2) };
             btnReinit.Click += (s, e) => app.Device.Reinitialize();
             tips.SetToolTip(btnReinit, "Re-sends the setup command. Use it if the G-keys start typing 1–6 again (e.g. after sleep).");
 
-            chkStartup = new CheckBox { Text = "Start with Windows", AutoSize = true, Margin = new Padding(8, 6, 0, 2) };
+            chkStartup = new ThemedCheckBox { Text = "Start with Windows", AutoSize = true, Margin = new Padding(8, 6, 0, 2) };
             chkStartup.CheckedChanged += (s, e) =>
             {
                 if (loading) return;
@@ -96,19 +102,23 @@ namespace G710Remap
                 catch (Exception ex) { MessageBox.Show(this, "Couldn't change the startup setting:\n" + ex.Message, Text); }
             };
 
-            chkFont = new CheckBox { Text = "Newer font (Segoe UI)", AutoSize = true, Checked = work.SegoeFont, Margin = new Padding(8, 2, 0, 2) };
+            chkFont = new ThemedCheckBox { Text = "Newer font (Segoe UI)", AutoSize = true, Checked = work.SegoeFont, Margin = new Padding(8, 2, 0, 2) };
             chkFont.CheckedChanged += (s, e) => SetFont(chkFont.Checked);
+
+            chkOld = new ThemedCheckBox { Text = "Old look", AutoSize = true, Checked = work.OldLook, Margin = new Padding(8, 2, 0, 2) };
+            chkOld.CheckedChanged += (s, e) => SetLook(chkOld.Checked);
 
             var right = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = Padding.Empty };
             right.Controls.Add(btnReinit);
             right.Controls.Add(chkStartup);
             right.Controls.Add(chkFont);
+            right.Controls.Add(chkOld);
 
             header.Controls.Add(left, 0, 0);
             header.Controls.Add(right, 1, 0);
 
             // --- Tabs
-            tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
+            tabs = new ThemedTabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
             for (int b = 0; b < Config.BankCount; b++)
             {
                 var page = new TabPage("Bank " + (b + 1) + "  (M" + (b + 1) + ")");
@@ -135,20 +145,19 @@ namespace G710Remap
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-            var help = new Label
+            help = new Label
             {
                 AutoSize = true,
                 MaximumSize = new Size(620, 0),
-                ForeColor = SystemColors.GrayText,
                 Margin = new Padding(0, 0, 8, 0),
                 Text = "Key names: Ctrl+Shift+F13, Alt+Tab, Win+D, F13–F24, Num5, VolumeUp, Mute, MediaPlayPause, " +
                        "MediaNext, PrintScreen, Plus, Minus, Comma.\r\n" +
                        "Macro: steps separated by commas — Ctrl+C, wait 100, Alt+Tab, Ctrl+V.   Type text: \\n = Enter, \\t = Tab.\r\n" +
                        "Tip: for games, bind G-keys to F13–F24 — no real key uses them, so nothing clashes."
             };
-            lblDirty = new Label { AutoSize = true, ForeColor = Color.DarkOrange, Text = "", Anchor = AnchorStyles.Right, Margin = new Padding(0, 8, 8, 0) };
-            btnRevert = new Button { Text = "Revert", AutoSize = true, Enabled = false, Anchor = AnchorStyles.Right };
-            btnSave = new Button { Text = "Save", AutoSize = true, Enabled = false, Anchor = AnchorStyles.Right, MinimumSize = new Size(90, 0) };
+            lblDirty = new Label { AutoSize = true, Text = "", Anchor = AnchorStyles.Right, Margin = new Padding(0, 8, 8, 0) };
+            btnRevert = new ThemedButton { Text = "Revert", AutoSize = true, Enabled = false, Anchor = AnchorStyles.Right };
+            btnSave = new ThemedButton { Text = "Save", Primary = true, AutoSize = true, Enabled = false, Anchor = AnchorStyles.Right, MinimumSize = new Size(90, 0) };
             btnRevert.Click += (s, e) => { work = app.Config.Clone(); LoadRows(); SetDirty(false); };
             btnSave.Click += (s, e) => Save();
 
@@ -160,6 +169,7 @@ namespace G710Remap
             Controls.Add(tabs);
             Controls.Add(footer);
             Controls.Add(header);
+            Controls.Add(strip);
             AcceptButton = null;
         }
 
@@ -172,9 +182,63 @@ namespace G710Remap
             var bold = new Font(Font, FontStyle.Bold);
             lblStatus.Font = bold;
             foreach (KeyRow r in rows) r.Label.Font = bold;
+            foreach (KeyRow r in rows) r.Type.ApplyTheme();     // its rows are as tall as the font
             ResumeLayout(true);
+            FitScrolling();
+            SaveLooks();
+        }
+
+        /// <summary>In a small window the key rows scroll instead of being cut off.</summary>
+        private void FitScrolling()
+        {
+            foreach (TabPage p in tabs.TabPages)
+            {
+                var grid = (TableLayoutPanel)p.Controls[0];
+                grid.AutoScrollMinSize = Size.Empty;
+                grid.AutoScrollMinSize = new Size(0, grid.GetPreferredSize(new Size(Math.Max(1, tabs.Width), 0)).Height);
+            }
+        }
+
+        /// <summary>Switches between the Windows ME look and plain Windows, and remembers it.</summary>
+        private void SetLook(bool old)
+        {
+            Theme.Old = work.OldLook = app.Config.OldLook = old;
+            ApplyLook();
+            SaveLooks();
+        }
+
+        private void SaveLooks()
+        {
             try { app.Config.Save(); }
             catch (Exception ex) { MessageBox.Show(this, "Couldn't save settings:\n" + ex.Message, Text); }
+        }
+
+        private void ApplyLook()
+        {
+            SuspendLayout();
+            Theme.Window(this);
+            strip.Visible = !Theme.Old;
+            lblBank.Visible = Theme.Old;        // the strip shows it
+            help.ForeColor = Theme.Dim;
+            lblDirty.ForeColor = Theme.Dirty;
+            foreach (Label n in notes) n.ForeColor = Theme.Dim;
+            lblStatus.ForeColor = connectedNow ? Theme.Good : Theme.Bad;
+            lblLast.ForeColor = lastIsError ? Theme.Bad : anyKeyYet ? Theme.Text : Theme.Dim;
+            tabs.ApplyTheme();
+            foreach (TabPage p in tabs.TabPages) Theme.Scrollbars(p.Controls[0]);
+            loading = true;                     // changing a list's drawing style recreates it
+            try { foreach (KeyRow r in rows) { r.Type.ApplyTheme(); r.Value.ApplyTheme(); } }
+            finally { loading = false; }
+            LoadRows();
+            ResumeLayout(true);
+            FitScrolling();
+            Invalidate(true);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.Caption(this);
         }
 
         private Control BuildGrid(int bank, string note)
@@ -192,7 +256,9 @@ namespace G710Remap
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-            var noteLabel = new Label { Text = note, AutoSize = true, MaximumSize = new Size(720, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 10) };
+            var noteLabel = new Label { Text = note, AutoSize = true, MaximumSize = new Size(720, 0), Margin = new Padding(3, 0, 3, 10) };
+            notes.Add(noteLabel);
+            grid.HandleCreated += (s, e) => Theme.Scrollbars(grid);
             grid.Controls.Add(noteLabel, 0, 0);
             grid.SetColumnSpan(noteLabel, 4);
 
@@ -218,9 +284,9 @@ namespace G710Remap
         private sealed class KeyRow
         {
             public readonly Label Label;
-            public readonly ComboBox Type;
-            public readonly TextBox Value;
-            public readonly Button Button;
+            public readonly ThemedComboBox Type;
+            public readonly ThemedTextBox Value;
+            public readonly ThemedButton Button;
             private readonly MainForm form;
             private readonly int bank;
             private readonly int index;
@@ -240,7 +306,7 @@ namespace G710Remap
                     MinimumSize = new Size(36, 0),
                     Margin = new Padding(3, 8, 6, 8)
                 };
-                Type = new ComboBox
+                Type = new ThemedComboBox
                 {
                     DropDownStyle = ComboBoxStyle.DropDownList,
                     Width = 250,
@@ -248,8 +314,8 @@ namespace G710Remap
                     Margin = new Padding(3, 5, 6, 5)
                 };
                 Type.Items.AddRange(TypeNames);
-                Value = new TextBox { Dock = DockStyle.Fill, Margin = new Padding(3, 5, 6, 5) };
-                Button = new Button { Text = "Record…", Width = 96, Anchor = AnchorStyles.Left, Margin = new Padding(3, 4, 3, 4) };
+                Value = new ThemedTextBox { Dock = DockStyle.Fill, Margin = new Padding(3, 5, 6, 5) };
+                Button = new ThemedButton { Text = "Record…", Width = 96, Anchor = AnchorStyles.Left, Margin = new Padding(3, 4, 3, 4) };
 
                 Type.SelectedIndexChanged += (s, e) =>
                 {
@@ -294,14 +360,14 @@ namespace G710Remap
                 else if (t == ActionType.Macro) cue = "e.g. Ctrl+C, wait 100, Ctrl+V";
                 else if (t == ActionType.Text) cue = "Text to type (\\n = Enter)";
                 else if (t == ActionType.Run) cue = "Program, file, folder or URL (\"C:\\path\\app.exe\" args)";
-                SetCue(Value, cue);
+                Value.Cue = cue;
                 Validate();
             }
 
             public string Validate()
             {
                 string err = Value.Enabled ? KeyNames.Validate(Action) : null;
-                Value.BackColor = err == null ? SystemColors.Window : Color.MistyRose;
+                Value.BackColor = err == null ? Theme.Box : Theme.BoxBad;
                 form.tips.SetToolTip(Value, err ?? "");
                 return err;
             }
@@ -333,16 +399,6 @@ namespace G710Remap
                         Value.Text = rec.Result;
                 }
             }
-        }
-
-        private static void SetCue(TextBox box, string cue)
-        {
-            try
-            {
-                if (box.IsHandleCreated) Native.SendMessage(box.Handle, Native.EM_SETCUEBANNER, IntPtr.Zero, cue);
-                else box.HandleCreated += (s, e) => { try { Native.SendMessage(box.Handle, Native.EM_SETCUEBANNER, IntPtr.Zero, cue); } catch { } };
-            }
-            catch { /* cue banners are cosmetic */ }
         }
 
         private void LoadRows()
@@ -391,18 +447,22 @@ namespace G710Remap
         public void SetStatus(string text, bool connected)
         {
             lblStatus.Text = (connected ? "● " : "○ ") + text;
-            lblStatus.ForeColor = connected ? Color.ForestGreen : Color.Firebrick;
+            connectedNow = connected;
+            lblStatus.ForeColor = connected ? Theme.Good : Theme.Bad;
         }
 
         public void SetLast(string text, bool isError)
         {
             lblLast.Text = (isError ? "⚠ " : "Last key: ") + text;
-            lblLast.ForeColor = isError ? Color.Firebrick : SystemColors.ControlText;
+            lastIsError = isError;
+            anyKeyYet = true;
+            lblLast.ForeColor = isError ? Theme.Bad : Theme.Text;
         }
 
         public void SetBank(int bank)
         {
             lblBank.Text = "Active bank: " + (bank + 1);
+            strip.Note = "Bank " + (bank + 1);
         }
 
         public void ShowSettings()

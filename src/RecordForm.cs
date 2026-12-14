@@ -44,7 +44,7 @@ namespace G710Remap
                 Size = new Size(350, 34),
                 TextAlign = ContentAlignment.MiddleCenter
             };
-            var cancel = new Button
+            var cancel = new ThemedButton
             {
                 Text = "Cancel",
                 Location = new Point(286, 106),
@@ -57,6 +57,14 @@ namespace G710Remap
             Controls.Add(preview);
             Controls.Add(cancel);
             ResumeLayout(true);
+            Theme.Window(this);
+            if (!Theme.Old) preview.ForeColor = Theme.Orange;
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.Caption(this);
         }
 
         private static List<ushort> CurrentModifiers()
