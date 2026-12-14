@@ -141,6 +141,15 @@ namespace G710Remap
             TabStop = false;
         }
 
+        /// <summary>Where docked buttons go: a plain Control ignores its Padding.</summary>
+        public override Rectangle DisplayRectangle
+        {
+            get
+            {
+                return new Rectangle(Padding.Left, Padding.Top, Math.Max(0, Width - Padding.Horizontal), Math.Max(0, Height - Padding.Vertical));
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Rectangle r = ClientRectangle;
@@ -148,8 +157,9 @@ namespace G710Remap
             using (var b = new LinearGradientBrush(new Rectangle(r.X - 1, r.Y, r.Width + 2, r.Height), Theme.GradFrom, Theme.GradTo, 0f))
                 e.Graphics.FillRectangle(b, r);
             using (var p = new Pen(Theme.Edge)) e.Graphics.DrawLine(p, 0, r.Bottom - 1, r.Right, r.Bottom - 1);
-            int pad = Font.Height * 4 / 5;
-            var inner = new Rectangle(pad, 0, r.Width - 2 * pad, r.Height - 1);
+            int pad = Font.Height * 4 / 5, right = r.Width;
+            foreach (Control c in Controls) if (c.Visible) right = Math.Min(right, c.Left);     // buttons sit on the right
+            var inner = new Rectangle(pad, 0, right - 2 * pad, r.Height - 1);
             const TextFormatFlags Flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
             using (var big = new Font(Font.FontFamily, Font.Size * 1.35f, FontStyle.Bold))
                 TextRenderer.DrawText(e.Graphics, Text, big, inner, Color.White, Flags);

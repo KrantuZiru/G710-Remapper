@@ -1,4 +1,4 @@
-**New in 1.1:** the classic Windows font. For Segoe UI, tick **Newer font** at the top right. Your key settings carry over.
+**New in 1.1:** the classic Windows font. For Segoe UI, tick **Newer font**. Your key settings carry over.
 
 **Download `G710Remap.exe` below** and run it; there's nothing to install (Windows 10/11, uses the built-in .NET Framework 4.8). Updating from 1.0: right-click the tray icon → **Exit**, then replace the old file.
 
