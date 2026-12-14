@@ -14,7 +14,7 @@ namespace G710Remap
 
         public string Result { get; private set; }
 
-        public RecordForm()
+        public RecordForm(bool segoe)
         {
             Text = "Record key";
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -24,7 +24,7 @@ namespace G710Remap
             ShowInTaskbar = false;
             KeyPreview = true;
             SuspendLayout();
-            Font = new Font("Segoe UI", 9F);
+            Font = UiFont.Make(segoe, segoe ? 9F : 8.25F, FontStyle.Regular);
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(380, 150);
@@ -39,7 +39,7 @@ namespace G710Remap
             preview = new Label
             {
                 Text = "…",
-                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+                Font = UiFont.Make(segoe, 14F, FontStyle.Bold),
                 Location = new Point(16, 58),
                 Size = new Size(350, 34),
                 TextAlign = ContentAlignment.MiddleCenter

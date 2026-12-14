@@ -27,6 +27,15 @@ namespace G710Remap
         public KeyAction Clone() { return new KeyAction(Type, Value); }
     }
 
+    internal static class UiFont
+    {
+        /// <summary>Microsoft Sans Serif is the scalable version of Windows 9x's own MS Sans Serif.</summary>
+        public static System.Drawing.Font Make(bool segoe, float size, System.Drawing.FontStyle style)
+        {
+            return new System.Drawing.Font(segoe ? "Segoe UI" : "Microsoft Sans Serif", size, style);
+        }
+    }
+
     internal sealed class Config
     {
         public const int BankCount = 3;
@@ -37,6 +46,8 @@ namespace G710Remap
         public KeyAction[,] G = new KeyAction[BankCount, 6];
         /// <summary>M1, M2, M3, MR — shared by all banks.</summary>
         public KeyAction[] M = new KeyAction[4];
+        /// <summary>Segoe UI instead of the classic Windows font.</summary>
+        public bool SegoeFont;
 
         public static string Folder
         {
@@ -70,6 +81,7 @@ namespace G710Remap
                 for (int i = 0; i < 6; i++)
                     c.G[b, i] = G[b, i].Clone();
             for (int i = 0; i < 4; i++) c.M[i] = M[i].Clone();
+            c.SegoeFont = SegoeFont;
             return c;
         }
 
@@ -87,6 +99,11 @@ namespace G710Remap
                     if (eq <= 0) continue;
                     string key = line.Substring(0, eq).Trim();
                     string rest = line.Substring(eq + 1);
+                    if (key.Equals("Font", StringComparison.OrdinalIgnoreCase))
+                    {
+                        c.SegoeFont = rest.Trim().Equals("Segoe", StringComparison.OrdinalIgnoreCase);
+                        continue;
+                    }
                     int tab = rest.IndexOf('\t');
                     string typeName = tab >= 0 ? rest.Substring(0, tab) : rest;
                     string value = tab >= 0 ? rest.Substring(tab + 1) : "";
@@ -127,6 +144,7 @@ namespace G710Remap
                 for (int i = 0; i < 6; i++)
                     Append(sb, "Bank" + (b + 1) + "." + GKeys[i], G[b, i]);
             for (int i = 0; i < 4; i++) Append(sb, MKeys[i], M[i]);
+            sb.AppendLine("Font=" + (SegoeFont ? "Segoe" : "Classic"));
 
             Directory.CreateDirectory(Folder);
             string tmp = FilePath + ".tmp";

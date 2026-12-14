@@ -31,7 +31,7 @@ namespace G710Remap
         private readonly ToolTip tips = new ToolTip { AutoPopDelay = 15000 };
         private Label lblStatus, lblLast, lblBank, lblDirty;
         private Button btnSave, btnRevert;
-        private CheckBox chkStartup;
+        private CheckBox chkStartup, chkFont;
         private TabControl tabs;
         private bool loading;
         private bool dirty;
@@ -43,7 +43,7 @@ namespace G710Remap
             work = app.Config.Clone();
 
             SuspendLayout();
-            Font = new Font("Segoe UI", 9F);
+            Font = UiFont.Make(work.SegoeFont, work.SegoeFont ? 9F : 8.25F, FontStyle.Regular);
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             Text = "G710+ Remapper";
@@ -96,9 +96,13 @@ namespace G710Remap
                 catch (Exception ex) { MessageBox.Show(this, "Couldn't change the startup setting:\n" + ex.Message, Text); }
             };
 
+            chkFont = new CheckBox { Text = "Newer font (Segoe UI)", AutoSize = true, Checked = work.SegoeFont, Margin = new Padding(8, 2, 0, 2) };
+            chkFont.CheckedChanged += (s, e) => SetFont(chkFont.Checked);
+
             var right = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = Padding.Empty };
             right.Controls.Add(btnReinit);
             right.Controls.Add(chkStartup);
+            right.Controls.Add(chkFont);
 
             header.Controls.Add(left, 0, 0);
             header.Controls.Add(right, 1, 0);
@@ -157,6 +161,20 @@ namespace G710Remap
             Controls.Add(footer);
             Controls.Add(header);
             AcceptButton = null;
+        }
+
+        /// <summary>Switches the font and remembers it, leaving unsaved key changes unsaved.</summary>
+        private void SetFont(bool segoe)
+        {
+            work.SegoeFont = app.Config.SegoeFont = segoe;
+            SuspendLayout();
+            Font = UiFont.Make(segoe, segoe ? 9F : 8.25F, FontStyle.Regular);
+            var bold = new Font(Font, FontStyle.Bold);
+            lblStatus.Font = bold;
+            foreach (KeyRow r in rows) r.Label.Font = bold;
+            ResumeLayout(true);
+            try { app.Config.Save(); }
+            catch (Exception ex) { MessageBox.Show(this, "Couldn't save settings:\n" + ex.Message, Text); }
         }
 
         private Control BuildGrid(int bank, string note)
@@ -306,7 +324,7 @@ namespace G710Remap
                     }
                     return;
                 }
-                using (var rec = new RecordForm())
+                using (var rec = new RecordForm(form.work.SegoeFont))
                 {
                     if (rec.ShowDialog(form) != DialogResult.OK || rec.Result == null) return;
                     if (t == ActionType.Macro && Value.Text.Trim().Length > 0)
