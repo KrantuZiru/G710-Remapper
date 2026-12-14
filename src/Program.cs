@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("G710+ Remapper")]
 [assembly: AssemblyDescription("Remaps the G1-G6 and M1/M2/M3/MR keys of the Logitech G710+ without Logitech software")]
 [assembly: AssemblyProduct("G710+ Remapper")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace G710Remap
 {

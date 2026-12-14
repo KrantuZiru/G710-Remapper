@@ -1,0 +1,42 @@
+# Pushing a tag like v1.1 builds G710Remap.exe and publishes it as a release.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the version in the code
+        shell: bash
+        run: grep -qF "AssemblyFileVersion(\"${GITHUB_REF_NAME#v}.0.0\")" src/Program.cs
+      - name: Build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize+ /out:dist\G710Remap.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll src\*.cs
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
+          $hash = (Get-FileHash dist\G710Remap.exe).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD\dist\G710Remap.exe.sha256", "$hash *G710Remap.exe`n")
+      - name: The exe starts
+        shell: pwsh
+        run: |
+          # in the tray it has no window, so a window here would be its crash message
+          $p = Start-Process dist\G710Remap.exe -ArgumentList "--tray" -PassThru
+          Start-Sleep -Seconds 8
+          $p.Refresh()
+          if ($p.HasExited) { throw "it closed by itself, exit code $($p.ExitCode)" }
+          if ($p.MainWindowHandle -ne 0) { throw "unexpected window: $($p.MainWindowTitle)" }
+          $p.Kill()
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/G710Remap.exe dist/G710Remap.exe.sha256 \
+            --verify-tag --title "G710+ Remapper ${GITHUB_REF_NAME#v}" --notes-file RELEASE_NOTES.md
